@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Open Bitcrusher: a free bitcrusher and sample-rate reducer plugin</title>
+  <meta name="description" content="A free, open-source bitcrusher plugin: bit depth from 1 to 24 bits with a fractional mode, sample-rate reduction by factor or in hertz with jitter, anti-alias and smoothing filters, TPDF dither, drive, mix and a waveform display, in VST3 and CLAP for Windows, macOS and Linux, and as an Audio Unit on macOS.">
+  <meta property="og:title" content="Open Bitcrusher">
+  <meta property="og:description" content="A free, open-source bitcrusher plugin: bit depth from 1 to 24 bits with a fractional mode, sample-rate reduction by factor or in hertz with jitter, anti-alias and smoothing filters, TPDF dither, drive, mix and a waveform display, in VST3 and CLAP for Windows, macOS and Linux, and as an Audio Unit on macOS.">
+  <meta property="og:image" content="screenshots/plugin.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="wrap top">
+    <a class="brand" href="./"><span class="brand-mark" aria-hidden="true"></span>Open Bitcrusher</a>
+    <nav>
+      <a class="hub" href="https://hamelatoire-plugins.github.io/">&larr; All plugins</a>
+      <a href="#features">Features</a>
+      <a href="#download">Download</a>
+      <a href="https://github.com/hamelatoire-plugins/open-bitcrusher">GitHub</a>
+    </nav>
+  </header>
+
+  <main>
+    <div class="wrap hero">
+      <div>
+        <h1>Open Bitcrusher</h1>
+        <p class="lede">A free bitcrusher that runs as a plugin in your DAW. Drop the bit depth
+          for grit, hold samples for aliased lo-fi crunch, or smooth both over with filters and
+          dither, and watch the stepped result against the input as you turn the knobs.</p>
+        <ul class="tags">
+          <li>VST3</li>
+          <li>CLAP</li>
+          <li>Audio Unit</li>
+          <li>Windows</li>
+          <li>macOS</li>
+          <li>Linux</li>
+          <li>Free and open source (GPL)</li>
+        </ul>
+        <div class="actions">
+          <a class="button primary" href="#download">Download</a>
+          <a class="button" href="https://github.com/hamelatoire-plugins/open-bitcrusher">Source on GitHub</a>
+        </div>
+      </div>
+      <figure class="shot">
+        <img src="screenshots/plugin.png" width="1320" height="840"
+             alt="The bitcrusher's waveform, with a sine in blue and its crushed steps in orange, the input and output meters, and the knobs and switches">
+        <figcaption>3 bits, held 24 samples: the input in blue, the crushed steps in orange</figcaption>
+      </figure>
+    </div>
+
+    <section id="features">
+      <div class="wrap">
+        <h2>What it does</h2>
+        <p class="sub">The classic lo-fi box, with the controls to take it as far as you like.</p>
+        <div class="grid">
+          <div class="card">
+            <h3>Bit depth</h3>
+            <p>From 1 to 24 bits, with exactly 2<sup>n</sup> levels at n bits, mid-tread or
+              mid-rise. The fractional mode sweeps smoothly between whole bits.</p>
+          </div>
+          <div class="card">
+            <h3>Sample-rate reduction</h3>
+            <p>Sample-and-hold by a factor from 1&times; to 64&times;, or at a rate in hertz that
+              sounds the same at any host rate, with jitter for a wobbly clock.</p>
+          </div>
+          <div class="card">
+            <h3>Keep or tame the aliasing</h3>
+            <p>An anti-alias filter before the hold and a smoothing filter after it follow the
+              reduced rate. TPDF dither turns the grit into hiss.</p>
+          </div>
+          <div class="card">
+            <h3>See the steps</h3>
+            <p>A waveform shows the input against the crushed signal over the quantizer's
+              levels, with zoom, sync and freeze, beside input and output meters.</p>
+          </div>
+          <div class="card">
+            <h3>No clicks</h3>
+            <p>Knobs glide, bit-depth changes crossfade and switches fade. Drive, mix, output
+              and a DC blocker, and 0% mix is the dry signal bit for bit.</p>
+          </div>
+          <div class="card">
+            <h3>Free, for good</h3>
+            <p>Licensed GPL-3.0-or-later. Read it, build it, change it.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="formats">
+      <div class="wrap">
+        <h2>Formats</h2>
+        <p class="sub">All three formats run the same bitcrusher.</p>
+        <div class="grid">
+          <div class="card">
+            <h3>VST3</h3>
+            <p>For most DAWs: Ableton Live, Cubase, Studio One, Reaper, FL Studio, Bitwig and more.</p>
+          </div>
+          <div class="card">
+            <h3>CLAP</h3>
+            <p>For DAWs with CLAP support, such as Bitwig, Reaper and Studio One.</p>
+          </div>
+          <div class="card">
+            <h3>Audio Unit</h3>
+            <p>For Logic Pro and GarageBand on macOS, which only load Audio Units.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="download">
+      <div class="wrap">
+        <h2>Download</h2>
+        <p class="sub">Every download comes from the
+          <a href="https://github.com/hamelatoire-plugins/open-bitcrusher/releases/latest">latest release on GitHub</a>.</p>
+
+        <!--
+          Each link with data-asset points at releases/latest/download/<asset>, so it works with
+          no script. download.js checks the latest release: if there isn't one, the links fall
+          back to the releases page; if there is, links to files it doesn't have are hidden, and
+          links with data-asset-pattern (file names that carry the version) are filled in.
+          A link with data-fallback stays, pointing at the latest release page, when the file
+          isn't found.
+        -->
+        <div class="grid">
+          <div class="card platform">
+            <h3>Windows <small>64-bit</small></h3>
+            <ul class="files">
+              <li>
+                <a data-asset-pattern="-windows-setup\.exe$" data-fallback
+                   href="https://github.com/hamelatoire-plugins/open-bitcrusher/releases/latest">
+                  <strong>Installer</strong><span>Installs the VST3 and CLAP plugins</span></a>
+              </li>
+              <li>
+                <a data-asset="open-bitcrusher-plugins-windows.zip"
+                   href="https://github.com/hamelatoire-plugins/open-bitcrusher/releases/latest/download/open-bitcrusher-plugins-windows.zip">
+                  <strong>VST3 and CLAP</strong><span>open-bitcrusher-plugins-windows.zip</span></a>
+              </li>
+            </ul>
+          </div>
+          <div class="card platform">
+            <h3>macOS <small>Apple Silicon and Intel</small></h3>
+            <ul class="files">
+              <li>
+                <a data-asset="open-bitcrusher-plugins-macos-universal.zip"
+                   href="https://github.com/hamelatoire-plugins/open-bitcrusher/releases/latest/download/open-bitcrusher-plugins-macos-universal.zip">
+                  <strong>VST3, CLAP and Audio Unit</strong><span>open-bitcrusher-plugins-macos-universal.zip</span></a>
+              </li>
+            </ul>
+          </div>
+          <div class="card platform">
+            <h3>Linux <small>x86-64</small></h3>
+            <ul class="files">
+              <li>
+                <a data-asset="open-bitcrusher-plugins-linux.zip"
+                   href="https://github.com/hamelatoire-plugins/open-bitcrusher/releases/latest/download/open-bitcrusher-plugins-linux.zip">
+                  <strong>VST3 and CLAP</strong><span>open-bitcrusher-plugins-linux.zip</span></a>
+              </li>
+            </ul>
+          </div>
+        </div>
+
+        <p class="release-note" id="release-note">Can't find your file? See
+          <a href="https://github.com/hamelatoire-plugins/open-bitcrusher/releases">all releases</a>.</p>
+
+        <div class="install">
+          <h3>Installing the plugins</h3>
+          <p>On Windows, the installer puts the plugins in the right folders for you. Otherwise,
+            unzip and copy the <code>.vst3</code> and <code>.clap</code> bundles into your plugin
+            folders, then rescan plugins in your DAW. On macOS, the Audio Unit
+            (<code>.component</code>) goes in <code>~/Library/Audio/Plug-Ins/Components</code>.</p>
+          <table>
+            <thead>
+              <tr><th>System</th><th>VST3</th><th>CLAP</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>Windows</td><td><code>C:\Program Files\Common Files\VST3</code></td><td><code>C:\Program Files\Common Files\CLAP</code></td></tr>
+              <tr><td>macOS</td><td><code>~/Library/Audio/Plug-Ins/VST3</code></td><td><code>~/Library/Audio/Plug-Ins/CLAP</code></td></tr>
+              <tr><td>Linux</td><td><code>~/.vst3</code></td><td><code>~/.clap</code></td></tr>
+            </tbody>
+          </table>
+          <p>The macOS builds aren't signed, so macOS blocks them at first. After copying them,
+            clear the quarantine flag with <code>xattr -dr com.apple.quarantine</code> on each
+            bundle.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      Open Bitcrusher is free software under the
+      <a href="https://github.com/hamelatoire-plugins/open-bitcrusher/blob/main/COPYING">GPL-3.0-or-later</a>.
+      Source, issues and build instructions are on
+      <a href="https://github.com/hamelatoire-plugins/open-bitcrusher">GitHub</a>.
+      It's one of the free <a href="https://hamelatoire-plugins.github.io/">Hamelatoire audio plugins</a>.
+      VST is a trademark of Steinberg Media Technologies GmbH.
+    </div>
+  </footer>
+
+  <script src="download.js" defer></script>
+</body>
+</html>
