@@ -188,7 +188,9 @@ impl NiceEguiApp for BitcrusherEditor {
 
                     let full = ui.available_rect_before_wrap();
                     ui.allocate_rect(full, Sense::hover());
-                    let controls_height = 190.0;
+                    // The simple view has one row of knobs, so the waveform gets the rest.
+                    let advanced = params.advanced_view.load(Ordering::Relaxed);
+                    let controls_height = if advanced { 190.0 } else { 100.0 };
                     let upper = Rect::from_min_max(
                         full.min,
                         Pos2::new(full.right(), full.bottom() - controls_height - 10.0),
@@ -208,7 +210,7 @@ impl NiceEguiApp for BitcrusherEditor {
                     scope(ui, scope_rect, params, state);
                     meters(ui, meter_rect, state);
                     let mut child = ui.new_child(egui::UiBuilder::new().max_rect(controls));
-                    controls_panel(&mut child, setter, params);
+                    controls_panel(&mut child, setter, params, advanced);
                 });
             });
     }
@@ -228,11 +230,36 @@ fn top_bar(ui: &mut egui::Ui, state: &mut State, params: &BitcrusherParams, gui:
                 .strong()
                 .color(Color32::from_gray(225)),
         );
-        ui.add_space(20.0);
+        ui.add_space(14.0);
+        let advanced = params.advanced_view.load(Ordering::Relaxed);
+        for (text, value, hover) in [
+            (
+                "SIMPLE",
+                false,
+                "The main controls only. The hidden ones keep working as set",
+            ),
+            (
+                "ADVANCED",
+                true,
+                "Every control: jitter, rate mode, quantizer, dither and the filters",
+            ),
+        ] {
+            if ui
+                .add_sized(
+                    [76.0, 22.0],
+                    egui::Button::selectable(advanced == value, text),
+                )
+                .on_hover_text(hover)
+                .clicked()
+            {
+                params.advanced_view.store(value, Ordering::Relaxed);
+            }
+        }
+        ui.add_space(14.0);
         ui.label(RichText::new("PRESET").size(12.0).color(LABEL));
         let selected = current(params);
         egui::ComboBox::from_id_salt("preset")
-            .width(150.0)
+            .width(130.0)
             .selected_text(selected.map_or("Custom", |p| p.name))
             .show_ui(ui, |ui| {
                 for preset in &PRESETS {
@@ -330,7 +357,12 @@ fn effective_bits(params: &BitcrusherParams) -> f32 {
     }
 }
 
-fn controls_panel(ui: &mut egui::Ui, setter: &ParamSetter, params: &BitcrusherParams) {
+fn controls_panel(
+    ui: &mut egui::Ui,
+    setter: &ParamSetter,
+    params: &BitcrusherParams,
+    advanced: bool,
+) {
     let rect = ui.max_rect();
     ui.painter().rect_filled(rect, 6.0, PANEL);
 
@@ -341,7 +373,7 @@ fn controls_panel(ui: &mut egui::Ui, setter: &ParamSetter, params: &BitcrusherPa
     let hertz = params.rate_mode.value() == RateMode::Hertz;
     let snap_bits = !params.fractional.value();
     let bits_text = bits_to_string(effective_bits(params));
-    let knobs: [(&FloatParam, &str, f32, Option<String>, bool); 6] = [
+    let mut knobs: Vec<(&FloatParam, &str, f32, Option<String>, bool)> = vec![
         (&params.drive, "DRIVE", 0.0, None, false),
         (
             &params.bits,
@@ -355,10 +387,12 @@ fn controls_panel(ui: &mut egui::Ui, setter: &ParamSetter, params: &BitcrusherPa
         } else {
             (&params.downsample, "RATE", 1.0, None, false)
         },
-        (&params.jitter, "JITTER", 0.0, None, false),
         (&params.mix, "MIX", 0.0, None, false),
         (&params.output, "OUTPUT", 0.0, None, false),
     ];
+    if advanced {
+        knobs.insert(3, (&params.jitter, "JITTER", 0.0, None, false));
+    }
     let cell = knob_row.width() / knobs.len() as f32;
     for (i, (param, label, neutral, text, snap)) in knobs.into_iter().enumerate() {
         let area = Rect::from_min_size(
@@ -366,6 +400,18 @@ fn controls_panel(ui: &mut egui::Ui, setter: &ParamSetter, params: &BitcrusherPa
             Vec2::new(cell - 14.0, 48.0),
         );
         knob(ui, setter, param, label, area, neutral, text, snap);
+    }
+
+    if !advanced {
+        hidden_warning(
+            ui,
+            params,
+            Rect::from_min_max(
+                Pos2::new(rect.left() + 14.0, knob_row.bottom() + 6.0),
+                Pos2::new(rect.right() - 14.0, rect.bottom() - 4.0),
+            ),
+        );
+        return;
     }
 
     let below = Rect::from_min_max(
@@ -444,6 +490,29 @@ fn controls_panel(ui: &mut egui::Ui, setter: &ParamSetter, params: &BitcrusherPa
         toggle(ui, setter, &params.post_filter, "Smooth", "Low-passes the held steps at the same frequency, rounding them off");
         toggle(ui, setter, &params.dc_blocker, "DC Blocker", "Removes the offset low bit depths leave (5 Hz high pass)");
     });
+}
+
+/// In the simple view, a warning when a control it hides is shaping the sound. Clicking it
+/// opens the advanced view.
+fn hidden_warning(ui: &mut egui::Ui, params: &BitcrusherParams, rect: Rect) {
+    let hidden = params.hidden_changes();
+    if hidden.is_empty() {
+        return;
+    }
+    let mut child = ui.new_child(egui::UiBuilder::new().max_rect(rect));
+    let text = format!("Also set in Advanced: {}", hidden.join(", "));
+    let label = egui::Label::new(RichText::new(text).size(11.0).color(ACCENT))
+        .truncate()
+        .sense(Sense::click());
+    if child
+        .add(label)
+        .on_hover_text(
+            "These controls are hidden here but still shape the sound. Click to show them",
+        )
+        .clicked()
+    {
+        params.advanced_view.store(true, Ordering::Relaxed);
+    }
 }
 
 /// A knob with its name and value beside it. Drag up and down to turn it (hold Shift for fine
