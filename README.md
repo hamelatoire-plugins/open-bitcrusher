@@ -19,6 +19,10 @@ dither, and watch the stepped result against the input.
 - **Dither:** off or TPDF of one step. There's no noise shaping.
 - **Drive** before the crusher (-12 to +24 dB, clipping at full scale), **mix** and **output**.
 - **DC blocker** on the crushed signal, on by default.
+- **Factory presets:** twelve starting points from Light Grit and Vintage Sampler through
+  Telephone Line, Alias Shimmer and One-Bit Fuzz to Total Wreck. The menu in the header applies
+  one as an undoable change and shows its name until a knob moves; mix and output stay where
+  you put them.
 - A scrolling **waveform** of the input against the crushed signal, with the quantizer's levels
   behind it at low bit depths, four zooms, zero-crossing sync and freeze, plus **input and
   output peak meters**.
@@ -109,7 +113,8 @@ from 44.1 to 192 kHz, and that jitter keeps the average rate. They check that TP
 zero-mean and lets a constant between two levels average back to itself, that the anti-alias
 filter removes aliasing, that the filters are Butterworth and the DC blocker removes offsets,
 that bit-depth changes crossfade and switches fade without jumps, and that 0 % mix gives the dry
-input bit for bit.
+input bit for bit. They also check that every preset names real parameters with in-range values, sets
+them when applied, is recognised until a knob moves, and makes sound without NaNs.
 
 ## Releases
 

@@ -18,7 +18,8 @@ Check changes to the editor in a host or the standalone, since the tests only co
 - `src/filter.rs`: the four-pole SVF low pass that follows the reduced rate (ADR 0005) and the DC blocker.
 - `src/crusher.rs`: `Crusher`, the whole chain in order: drive, anti-alias filter, sample-and-hold (ADR 0004), dither and quantizer, smoothing filter, DC blocker, mix, output. Also the fades (ADR 0007).
 - `src/lib.rs`: the parameters, their smoothers, and the scope ring and meters shared with the editor (ADR 0008).
-- `src/editor.rs`: the waveform, the meters, the knobs and switches.
+- `src/presets.rs`: the factory presets, applied by the editor through the host (ADR 0013).
+- `src/editor.rs`: the waveform, the meters, the knobs and switches, and the preset menu.
 
 ## Rules the code depends on
 
