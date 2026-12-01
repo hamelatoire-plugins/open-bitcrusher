@@ -6,6 +6,7 @@ use std::sync::Arc;
 pub mod crusher;
 mod editor;
 pub mod filter;
+pub mod presets;
 pub mod quantize;
 
 use crusher::{period_for_hz, Crusher, Dither, PeakMeter, RateMode, Settings, Tap};
