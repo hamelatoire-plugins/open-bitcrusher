@@ -27,7 +27,7 @@ Check changes to the editor in a host or the standalone, since the tests only co
 - **Nothing clicks:** knobs are smoothed in `lib.rs`, whole bit-depth changes crossfade, and switches fade in `Crusher` (ADR 0007). A new switch fades like the others and joins `switches_fade`.
 - **No mix is dry, bit for bit:** `no_mix_is_bit_exact_dry` must keep passing; don't put a stage on the dry path.
 - **Real-time safe `process`:** nothing allocates after `activate`, and nothing locks. `assert_process_allocs` fails debug builds that allocate in `process`, so test with a debug build after touching that path.
-- **Saved identities are permanent:** hosts save the parameter `#[id]`s, the `QuantizeMode`, `RateMode` and `Dither` variants, `CLAP_ID`, `VST3_CLASS_ID`, the AU's manufacturer and subtype codes (`Hmlt`, `Bcrs`) in `au/CMakeLists.txt` (ADR 0012) and the installer's `AppId` (ADR 0011). Renaming one breaks every saved session or install, so add new ones beside the old ones. Parameter ranges are saved too.
+- **Saved identities are permanent:** hosts save the parameter `#[id]`s, the `QuantizeMode`, `RateMode` and `Dither` variants, `CLAP_ID`, `VST3_CLASS_ID`, the AU's manufacturer and subtype codes (`Hmlt`, `Bcrs`) in `au/CMakeLists.txt` (ADR 0012), the installer's `AppId` (ADR 0011) and the macOS package identifiers (ADR 0014). Renaming one breaks every saved session or install, so add new ones beside the old ones. Parameter ranges are saved too.
 - **GPL-3.0-or-later:** the project's licence (ADR 0002). A new dependency needs a GPL-compatible licence.
 
 ## Pull requests
