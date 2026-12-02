@@ -1,6 +1,7 @@
 use crate::crusher::{Dither, RateMode};
-use crate::presets::{current, PRESETS};
+use crate::presets::{current, KEPT, PRESETS};
 use crate::quantize::{quantize, QuantizeMode};
+use crate::user_presets::{Factory, PresetMenu};
 use crate::{bits_to_string, BitcrusherParams, Shared, SCOPE_LEN};
 use egui::{self, Align2, Color32, FontId, Pos2, Rect, RichText, Sense, Shape, Stroke, Vec2};
 use nice_plug::{context::gui::GuiContext, editor::dpi::LogicalSize, prelude::*};
@@ -132,6 +133,12 @@ pub fn create(
         EguiNiceSettings::new()
             .with_resize_hint(ResizeHint::resizable().with_min_logical_size(MIN_SIZE)),
         BitcrusherEditor {
+            presets: PresetMenu::new(
+                crate::BitcrusherPlugin::NAME,
+                crate::BitcrusherPlugin::CLAP_ID,
+                &KEPT,
+                params.user_preset.clone(),
+            ),
             params,
             shared,
             gui: None,
@@ -146,6 +153,8 @@ pub struct BitcrusherEditor {
     /// Only set while the window is open.
     gui: Option<GuiContext>,
     state: State,
+    /// The preset menu, with the user presets (ADR 0015).
+    presets: PresetMenu,
 }
 
 impl NiceEguiApp for BitcrusherEditor {
@@ -161,6 +170,7 @@ impl NiceEguiApp for BitcrusherEditor {
         style.visuals.selection.bg_fill = ACCENT.gamma_multiply(0.6);
         ctx.set_global_style(style);
         self.gui = Some(gui);
+        self.presets.refresh();
         Ok(())
     }
 
@@ -173,7 +183,10 @@ impl NiceEguiApp for BitcrusherEditor {
             return;
         };
         let setter = &gui.param_setter();
-        let (params, shared, state) = (&*self.params, &*self.shared, &mut self.state);
+        let params = &*self.params;
+        let shared = &*self.shared;
+        let state = &mut self.state;
+        let presets = &mut self.presets;
 
         ui.ctx().request_repaint();
         let dt = ui.input(|i| i.stable_dt).min(0.1);
@@ -183,7 +196,7 @@ impl NiceEguiApp for BitcrusherEditor {
             .min_size(Vec2::new(MIN_SIZE.width, MIN_SIZE.height))
             .show(ui, |ui| {
                 egui::Frame::default().inner_margin(10.0).show(ui, |ui| {
-                    top_bar(ui, state, params, gui);
+                    top_bar(ui, state, params, gui, presets);
                     ui.add_space(8.0);
 
                     let full = ui.available_rect_before_wrap();
@@ -222,7 +235,13 @@ fn set<P: Param>(setter: &ParamSetter, param: &P, value: P::Plain) {
     setter.end_set_parameter(param);
 }
 
-fn top_bar(ui: &mut egui::Ui, state: &mut State, params: &BitcrusherParams, gui: &GuiContext) {
+fn top_bar(
+    ui: &mut egui::Ui,
+    state: &mut State,
+    params: &BitcrusherParams,
+    gui: &GuiContext,
+    presets: &mut PresetMenu,
+) {
     ui.horizontal(|ui| {
         ui.label(
             RichText::new("OPEN BITCRUSHER")
@@ -257,22 +276,18 @@ fn top_bar(ui: &mut egui::Ui, state: &mut State, params: &BitcrusherParams, gui:
         }
         ui.add_space(14.0);
         ui.label(RichText::new("PRESET").size(12.0).color(LABEL));
-        let selected = current(params);
-        egui::ComboBox::from_id_salt("preset")
-            .width(130.0)
-            .selected_text(selected.map_or("Custom", |p| p.name))
-            .show_ui(ui, |ui| {
-                for preset in &PRESETS {
-                    let is = selected.is_some_and(|p| p.name == preset.name);
-                    if ui
-                        .selectable_label(is, preset.name)
-                        .on_hover_text(preset.description)
-                        .clicked()
-                    {
-                        preset.apply(params, gui);
-                    }
-                }
-            });
+        let factory: Vec<Factory> = PRESETS
+            .iter()
+            .map(|p| Factory {
+                name: p.name,
+                description: p.description,
+            })
+            .collect();
+        let selected = current(params).and_then(|c| PRESETS.iter().position(|p| p.name == c.name));
+        let chosen = presets.ui(ui, params, gui, &factory, selected);
+        if let Some(preset) = chosen.and_then(|i| PRESETS.get(i)) {
+            preset.apply(params, gui);
+        }
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             if ui
                 .selectable_label(state.frozen, "Freeze")

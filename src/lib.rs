@@ -1,13 +1,14 @@
 use nice_plug::prelude::*;
 use nice_plug_egui::EguiEditorState;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, RwLock};
 
 pub mod crusher;
 mod editor;
 pub mod filter;
 pub mod presets;
 pub mod quantize;
+pub mod user_presets;
 
 use crusher::{period_for_hz, Crusher, Dither, PeakMeter, RateMode, Settings, Tap};
 use quantize::{QuantizeMode, MAX_BITS, MIN_BITS};
@@ -67,6 +68,9 @@ pub struct BitcrusherParams {
     /// the session but not a parameter: it changes nothing in the sound.
     #[persist = "advanced_view"]
     pub advanced_view: Arc<AtomicBool>,
+    /// The name of the user preset last selected in the menu (ADR 0015). Saved with the session.
+    #[persist = "user-preset"]
+    pub user_preset: Arc<RwLock<String>>,
     /// The gain before the crusher, in dB.
     #[id = "drive"]
     pub drive: FloatParam,
@@ -153,6 +157,7 @@ impl Default for BitcrusherParams {
     fn default() -> Self {
         Self {
             advanced_view: Arc::new(AtomicBool::new(false)),
+            user_preset: Arc::new(RwLock::new(String::new())),
             drive: FloatParam::new(
                 "Drive",
                 0.0,

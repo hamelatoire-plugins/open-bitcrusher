@@ -6,7 +6,9 @@ status: accepted (built)
 
 The editor has a preset menu in its header with twelve factory presets, from subtle to destroyed: Light Grit, Vintage Sampler, Home Console, Telephone Line, Toy Keyboard, Wobbly Clock, Clean Decimate, Alias Shimmer, Noisy Converter, Fractional Crunch, One-Bit Fuzz and Total Wreck. A preset is a list of parameter IDs and plain values in `src/presets.rs`; any parameter it leaves out goes back to its default, so applying a preset always gives the same sound. Mix and output are left where they are, so a preset can be auditioned at the user's level and blend. Drive is part of a preset, since how hard the signal hits the quantizer is part of the sound.
 
-Applying a preset sets each parameter through the host like a knob move, so it's undoable and recorded by automation. There's no preset parameter and nothing extra saved with the session: the menu shows a preset's name for as long as every parameter matches it, and "Custom" once something moves. This is the same design as Open Lo-fi's presets.
+Applying a preset sets each parameter through the host like a knob move, so it's undoable and recorded by automation. The factory presets have no parameter of their own: the menu shows a preset's name for as long as every parameter matches it, and "Custom" once something moves. This is the same design as Open Lo-fi's presets.
+
+The same menu also lists the user's own presets, saved as JSON files in their Documents folder; see [ADR 0015](0015-user-presets-as-json-files.md). The only thing saved with the session for presets is the name of the selected user preset.
 
 ## Considered Options
 
