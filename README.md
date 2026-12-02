@@ -28,6 +28,13 @@ dither, and watch the stepped result against the input.
   output peak meters**.
 - Every knob is smoothed, a change of bit depth crossfades and every switch fades, so automating
   any of them doesn't click. At 0 % mix the output is the dry input, bit for bit.
+- **Simple and advanced views:** SIMPLE (the default) shows drive, bits, rate, mix and output;
+  ADVANCED adds jitter, the quantizer, fractional bits, rate mode, dither and the filters.
+  Hidden controls keep working, and the simple view names any that are away from their
+  defaults. The preset menu is in both.
+
+<img src="docs/screenshots/simple.png" alt="The simple view: the waveform, the meters and five knobs" width="360"> <img src="docs/screenshots/advanced.png" alt="The advanced view, with jitter, the quantizer, dither and filter controls" width="360">
+
 - Stereo or mono. Drag the corner to resize the window. Drag a knob up or down to turn it, hold
   Shift for fine steps, and double-click to reset it.
 
