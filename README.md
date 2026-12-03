@@ -23,6 +23,10 @@ dither, and watch the stepped result against the input.
   Telephone Line, Alias Shimmer and One-Bit Fuzz to Total Wreck. The menu in the header applies
   one as an undoable change and shows its name until a knob moves; mix and output stay where
   you put them.
+- **User presets:** save the current settings under a name, load them from the same menu and
+  delete them. Each is a JSON file in `Documents/Hamelatoire/Open Bitcrusher/Presets` (or
+  `Library/Audio/Presets/Hamelatoire/Open Bitcrusher/Presets` on macOS); the menu's Folder button
+  opens it.
 - A scrolling **waveform** of the input against the crushed signal, with the quantizer's levels
   behind it at low bit depths, four zooms, zero-crossing sync and freeze, plus **input and
   output peak meters**.
@@ -151,7 +155,7 @@ zero-mean and lets a constant between two levels average back to itself, that th
 filter removes aliasing, that the filters are Butterworth and the DC blocker removes offsets,
 that bit-depth changes crossfade and switches fade without jumps, and that 0 % mix gives the dry
 input bit for bit. They also check that every preset names real parameters with in-range values, sets
-them when applied, is recognised until a knob moves, and makes sound without NaNs.
+them when applied, is recognised until a knob moves, and makes sound without NaNs. The user preset module checks that presets save, load and delete as JSON, that unknown and missing parameters are handled, and that bad files are skipped.
 
 ## Releases
 

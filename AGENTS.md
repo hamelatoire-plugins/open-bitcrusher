@@ -19,6 +19,7 @@ Check changes to the editor in a host or the standalone, since the tests only co
 - `src/crusher.rs`: `Crusher`, the whole chain in order: drive, anti-alias filter, sample-and-hold (ADR 0004), dither and quantizer, smoothing filter, DC blocker, mix, output. Also the fades (ADR 0007).
 - `src/lib.rs`: the parameters, their smoothers, and the scope ring and meters shared with the editor (ADR 0008).
 - `src/presets.rs`: the factory presets, applied by the editor through the host (ADR 0013).
+- `src/user_presets.rs`: the user presets as JSON files in the Documents folder, copied unchanged from Open Lo-fi (ADR 0015, which follows Open Lo-fi's ADR 0016).
 - `src/editor.rs`: the waveform, the meters, the knobs and switches, and the preset menu.
 
 ## Rules the code depends on
@@ -28,6 +29,7 @@ Check changes to the editor in a host or the standalone, since the tests only co
 - **No mix is dry, bit for bit:** `no_mix_is_bit_exact_dry` must keep passing; don't put a stage on the dry path.
 - **Real-time safe `process`:** nothing allocates after `activate`, and nothing locks. `assert_process_allocs` fails debug builds that allocate in `process`, so test with a debug build after touching that path.
 - **Saved identities are permanent:** hosts save the parameter `#[id]`s, the `QuantizeMode`, `RateMode` and `Dither` variants, `CLAP_ID`, `VST3_CLASS_ID`, the AU's manufacturer and subtype codes (`Hmlt`, `Bcrs`) in `au/CMakeLists.txt` (ADR 0012), the installer's `AppId` (ADR 0011) and the macOS package identifiers (ADR 0014). Renaming one breaks every saved session or install, so add new ones beside the old ones. Parameter ranges are saved too.
+- **User preset files:** the `user-preset` persist key, and the JSON format of `src/user_presets.rs` (`format`, `plugin`, parameter IDs in `values`), are saved identities (ADR 0015). Keep `src/user_presets.rs` identical to the copy in the other Hamelatoire plugins, so fixes go to each.
 - **GPL-3.0-or-later:** the project's licence (ADR 0002). A new dependency needs a GPL-compatible licence.
 
 ## Pull requests
