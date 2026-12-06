@@ -157,6 +157,21 @@
             <h3>Linux <small>x86-64</small></h3>
             <ul class="files">
               <li>
+                <a data-asset-pattern="-linux-amd64\.deb$" data-fallback
+                   href="https://github.com/hamelatoire-plugins/open-bitcrusher/releases/latest">
+                  <strong>Debian and Ubuntu</strong><span>Installs the VST3 and CLAP plugins system-wide (.deb)</span></a>
+              </li>
+              <li>
+                <a data-asset-pattern="-linux-x86_64\.rpm$" data-fallback
+                   href="https://github.com/hamelatoire-plugins/open-bitcrusher/releases/latest">
+                  <strong>Fedora</strong><span>Installs the VST3 and CLAP plugins system-wide (.rpm)</span></a>
+              </li>
+              <li>
+                <a data-asset-pattern="-linux-x86_64\.pkg\.tar\.zst$" data-fallback
+                   href="https://github.com/hamelatoire-plugins/open-bitcrusher/releases/latest">
+                  <strong>Arch</strong><span>Installs the VST3 and CLAP plugins system-wide (.pkg.tar.zst)</span></a>
+              </li>
+              <li>
                 <a data-asset="open-bitcrusher-plugins-linux.zip"
                    href="https://github.com/hamelatoire-plugins/open-bitcrusher/releases/latest/download/open-bitcrusher-plugins-linux.zip">
                   <strong>VST3 and CLAP</strong><span>open-bitcrusher-plugins-linux.zip</span></a>
@@ -170,7 +185,7 @@
 
         <div class="install">
           <h3>Installing the plugins</h3>
-          <p>On Windows and macOS, the installers put the plugins in the right folders for you. Otherwise,
+          <p>On Windows, macOS and Linux, the installers put the plugins in the right folders for you. Otherwise,
             unzip and copy the <code>.vst3</code> and <code>.clap</code> bundles into your plugin
             folders, then rescan plugins in your DAW. On macOS, the Audio Unit
             (<code>.component</code>) goes in <code>~/Library/Audio/Plug-Ins/Components</code>.</p>
@@ -184,6 +199,12 @@
               <tr><td>Linux</td><td><code>~/.vst3</code></td><td><code>~/.clap</code></td></tr>
             </tbody>
           </table>
+          <p>On Linux, the packages install the plugins system-wide, in <code>/usr/lib/vst3</code> and
+            <code>/usr/lib/clap</code>, where hosts look by default. Install with
+            <code>sudo apt install ./&lt;file&gt;</code> (Debian and Ubuntu),
+            <code>sudo dnf install ./&lt;file&gt;</code> (Fedora) or
+            <code>sudo pacman -U ./&lt;file&gt;</code> (Arch). Without root, unzip the Linux zip and
+            copy the bundles into <code>~/.vst3</code> and <code>~/.clap</code> instead.</p>
           <p>The macOS zips aren't signed, so macOS blocks them at first. After copying them,
             clear the quarantine flag with <code>xattr -dr com.apple.quarantine</code> on each
             bundle.</p>
