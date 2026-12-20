@@ -1,6 +1,8 @@
+use crate::accessibility::{key_step, KEY_STEP};
 use crate::crusher::{Dither, RateMode};
 use crate::presets::{current, KEPT, PRESETS};
 use crate::quantize::{quantize, QuantizeMode};
+use crate::update_check::{self, Notice, Updates};
 use crate::user_presets::{Factory, PresetMenu};
 use crate::{bits_to_string, BitcrusherParams, Shared, SCOPE_LEN};
 use egui::{self, Align2, Color32, FontId, Pos2, Rect, RichText, Sense, Shape, Stroke, Vec2};
@@ -114,7 +116,8 @@ impl State {
 }
 
 const WINDOW_SIZE: LogicalSize<f32> = LogicalSize::new(880.0, 560.0);
-const MIN_SIZE: LogicalSize<f32> = LogicalSize::new(800.0, 520.0);
+/// As wide as the default: the header's presets and Updates menu need it.
+const MIN_SIZE: LogicalSize<f32> = LogicalSize::new(880.0, 520.0);
 
 pub type Editor = EguiEditor<BitcrusherEditor>;
 
@@ -143,6 +146,7 @@ pub fn create(
             shared,
             gui: None,
             state: State::default(),
+            updates: Updates::new(),
         },
     )
 }
@@ -155,6 +159,8 @@ pub struct BitcrusherEditor {
     state: State,
     /// The preset menu, with the user presets (ADR 0015).
     presets: PresetMenu,
+    /// The opt-in update check (ADR 0017). Lives in the editor only; `process` never sees it.
+    updates: Updates,
 }
 
 impl NiceEguiApp for BitcrusherEditor {
@@ -171,6 +177,8 @@ impl NiceEguiApp for BitcrusherEditor {
         ctx.set_global_style(style);
         self.gui = Some(gui);
         self.presets.refresh();
+        // Only does anything if the user has turned the update check on (ADR 0017).
+        self.updates.start();
         Ok(())
     }
 
@@ -187,6 +195,7 @@ impl NiceEguiApp for BitcrusherEditor {
         let shared = &*self.shared;
         let state = &mut self.state;
         let presets = &mut self.presets;
+        let updates = &mut self.updates;
 
         ui.ctx().request_repaint();
         let dt = ui.input(|i| i.stable_dt).min(0.1);
@@ -196,7 +205,7 @@ impl NiceEguiApp for BitcrusherEditor {
             .min_size(Vec2::new(MIN_SIZE.width, MIN_SIZE.height))
             .show(ui, |ui| {
                 egui::Frame::default().inner_margin(10.0).show(ui, |ui| {
-                    top_bar(ui, state, params, gui, presets);
+                    top_bar(ui, params, gui, presets, updates);
                     ui.add_space(8.0);
 
                     let full = ui.available_rect_before_wrap();
@@ -221,6 +230,7 @@ impl NiceEguiApp for BitcrusherEditor {
                         full.max,
                     );
                     scope(ui, scope_rect, params, state);
+                    view_controls(ui, scope_rect, state);
                     meters(ui, meter_rect, state);
                     let mut child = ui.new_child(egui::UiBuilder::new().max_rect(controls));
                     controls_panel(&mut child, setter, params, advanced);
@@ -237,10 +247,10 @@ fn set<P: Param>(setter: &ParamSetter, param: &P, value: P::Plain) {
 
 fn top_bar(
     ui: &mut egui::Ui,
-    state: &mut State,
     params: &BitcrusherParams,
     gui: &GuiContext,
     presets: &mut PresetMenu,
+    updates: &mut Updates,
 ) {
     ui.horizontal(|ui| {
         ui.label(
@@ -288,37 +298,92 @@ fn top_bar(
         if let Some(preset) = chosen.and_then(|i| PRESETS.get(i)) {
             preset.apply(params, gui);
         }
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            if ui
-                .selectable_label(state.frozen, "Freeze")
-                .on_hover_text("Stops the waveform so you can look at it")
-                .clicked()
-            {
-                state.frozen = !state.frozen;
-            }
-            if ui
-                .selectable_label(state.sync, "Sync")
-                .on_hover_text(
-                    "Starts the view on a rising zero crossing, so a steady tone stands still",
-                )
-                .clicked()
-            {
-                state.sync = !state.sync;
-            }
-            ui.add_space(8.0);
-            for &(zoom, name) in ZOOMS.iter().rev() {
-                let hover = format!("Shows the last {zoom} samples");
-                if ui
-                    .selectable_label(state.zoom == zoom, name)
-                    .on_hover_text(hover)
-                    .clicked()
-                {
-                    state.zoom = zoom;
-                }
-            }
-            ui.label(RichText::new("VIEW").size(12.0).color(LABEL));
-        });
+        ui.add_space(8.0);
+        update_menu(ui, updates);
     });
+}
+
+/// The waveform's own controls, in its top right corner: the span, Sync and Freeze. They sit
+/// here because the header has no room for them beside the presets and the Updates menu.
+fn view_controls(ui: &mut egui::Ui, rect: Rect, state: &mut State) {
+    let row = Rect::from_min_max(
+        Pos2::new(rect.left() + 220.0, rect.top() + 3.0),
+        Pos2::new(rect.right() - 8.0, rect.top() + 25.0),
+    );
+    let mut child = ui.new_child(egui::UiBuilder::new().max_rect(row));
+    let ui = &mut child;
+    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+        if ui
+            .selectable_label(state.frozen, "Freeze")
+            .on_hover_text("Stops the waveform so you can look at it")
+            .clicked()
+        {
+            state.frozen = !state.frozen;
+        }
+        if ui
+            .selectable_label(state.sync, "Sync")
+            .on_hover_text(
+                "Starts the view on a rising zero crossing, so a steady tone stands still",
+            )
+            .clicked()
+        {
+            state.sync = !state.sync;
+        }
+        ui.add_space(8.0);
+        for &(zoom, name) in ZOOMS.iter().rev() {
+            let hover = format!("Shows the last {zoom} samples");
+            if ui
+                .selectable_label(state.zoom == zoom, name)
+                .on_hover_text(hover)
+                .clicked()
+            {
+                state.zoom = zoom;
+            }
+        }
+        ui.label(RichText::new("VIEW").size(12.0).color(LABEL));
+    });
+}
+
+/// The update menu (ADR 0017): the notice when a newer release is out, and the opt-in setting.
+/// The text says exactly what is sent. Nothing is downloaded or installed.
+fn update_menu(ui: &mut egui::Ui, updates: &mut Updates) {
+    let notice: Option<Notice> = updates.visible();
+    // A new release lights the menu's text, so the notice doesn't look like the idle menu.
+    let label = match &notice {
+        Some(_) => RichText::new("New version").color(ACCENT).strong(),
+        None => RichText::new("Updates"),
+    };
+    egui::ComboBox::from_id_salt("update-menu")
+        .width(96.0)
+        .selected_text(label)
+        .show_ui(ui, |ui| {
+            ui.set_min_width(260.0);
+            if let Some(n) = &notice {
+                ui.label(format!("{} is out.", n.tag));
+                if ui.button("Open release page").clicked() {
+                    update_check::open_release_page(&n.url);
+                }
+                if ui.button("Skip this version").clicked() {
+                    updates.skip(&n.tag);
+                }
+                if ui.button("Dismiss").clicked() {
+                    updates.dismiss();
+                }
+                ui.separator();
+            }
+            let mut on = updates.state.enabled;
+            if ui.checkbox(&mut on, "Check for updates").changed() {
+                updates.set_enabled(on);
+            }
+            ui.label(
+                RichText::new(
+                    "Off by default. When on, at most once a day, it asks GitHub for the latest \
+                     release. Sent: your IP address and this plugin's version. Nothing is \
+                     downloaded or installed.",
+                )
+                .small(),
+            );
+        });
 }
 
 /// A switch drawn as a selectable label, lit in `color` while on.
@@ -502,6 +567,7 @@ fn controls_panel(
     section(ui, "FILTERS");
     ui.horizontal(|ui| {
         toggle(ui, setter, &params.pre_filter, "Anti-alias", "Low-passes the input below the reduced rate's Nyquist frequency, so nothing folds back");
+        toggle(ui, setter, &params.steep_filter, "Steep", "Adds an eighth-order low pass to the anti-alias filter: about 40 dB less aliasing, a little less top end. Only heard with Anti-alias on");
         toggle(ui, setter, &params.post_filter, "Smooth", "Low-passes the held steps at the same frequency, rounding them off");
         toggle(ui, setter, &params.dc_blocker, "DC Blocker", "Removes the offset low bit depths leave (5 Hz high pass)");
     });
@@ -546,6 +612,11 @@ fn knob(
     let knob_rect = Rect::from_min_size(area.min, Vec2::splat(area.height()));
     let id = ui.scope_id().with(label);
     let response = ui.interact(knob_rect, id, Sense::click_and_drag());
+    let shown = text.clone().unwrap_or_else(|| param.to_string());
+    // The name and value a screen reader would read, once one is bridged (ADR 0020).
+    response.widget_info(|| {
+        egui::WidgetInfo::labeled(egui::Role::Slider, true, format!("{label}: {shown}"))
+    });
 
     if response.double_clicked() {
         set(setter, param, param.default_plain_value());
@@ -570,6 +641,27 @@ fn knob(
     }
     if response.drag_stopped() {
         setter.end_set_parameter(param);
+    }
+    // With focus, the arrow keys and Page Up and Down turn the knob (ADR 0020). A knob that
+    // moves in whole units moves at least one unit per press.
+    if response.has_focus() {
+        let step = key_step(ui);
+        if step != 0.0 {
+            setter.begin_set_parameter(param);
+            if snap {
+                let units = step / KEY_STEP;
+                let units = if units.abs() < 1.0 {
+                    units.signum()
+                } else {
+                    units.round()
+                };
+                setter.set_parameter(param, param.value().round() + units);
+            } else {
+                let normalized = (param.unmodulated_normalized_value() + step).clamp(0.0, 1.0);
+                setter.set_parameter_normalized(param, normalized);
+            }
+            setter.end_set_parameter(param);
+        }
     }
 
     let painter = ui.painter();
@@ -597,6 +689,10 @@ fn knob(
         radius - 6.0,
         Color32::from_gray(if hovered { 70 } else { 55 }),
     );
+    if response.has_focus() {
+        // Where keyboard focus is: a ring in the text colour (ADR 0020).
+        painter.circle_stroke(center, radius + 3.0, Stroke::new(2.0_f32, TEXT));
+    }
     let angle = start + sweep * value;
     painter.line_segment(
         [
@@ -617,7 +713,7 @@ fn knob(
     painter.text(
         Pos2::new(text_x, area.center().y + 2.0),
         Align2::LEFT_TOP,
-        text.unwrap_or_else(|| param.to_string()),
+        shown,
         FontId::proportional(13.0),
         LABEL,
     );
@@ -688,8 +784,8 @@ fn scope(ui: &mut egui::Ui, rect: Rect, params: &BitcrusherParams, state: &State
     );
     if state.frozen {
         painter.text(
-            plot.right_top() + Vec2::new(-4.0, 2.0),
-            Align2::RIGHT_TOP,
+            plot.right_bottom() + Vec2::new(-4.0, -2.0),
+            Align2::RIGHT_BOTTOM,
             "FROZEN",
             FontId::proportional(12.0),
             TEXT,
@@ -813,7 +909,10 @@ fn meters(ui: &mut egui::Ui, rect: Rect, state: &mut State) {
             painter.text(
                 max_rect.center(),
                 Align2::CENTER_CENTER,
-                if max.is_finite() {
+                // Over full scale reads CLIP, so the warning isn't colour alone (ADR 0020).
+                if max > -0.1 {
+                    "CLIP".to_owned()
+                } else if max.is_finite() {
                     format!("{max:.0}")
                 } else {
                     "-inf".to_owned()
@@ -837,5 +936,58 @@ fn meters(ui: &mut egui::Ui, rect: Rect, state: &mut State) {
             TEXT,
         );
         x += group_gap - gap;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::accessibility::{contrast, delta_e, linear, simulate};
+
+    fn rgb(c: Color32) -> [u8; 3] {
+        [c.r(), c.g(), c.b()]
+    }
+
+    const PANELS: [Color32; 3] = [BACKGROUND, PANEL, GRAPH];
+
+    #[test]
+    fn every_text_colour_reads_at_4_5_to_1_on_every_panel() {
+        let colours = [
+            ("LABEL", LABEL),
+            ("TEXT", TEXT),
+            ("ACCENT", ACCENT),
+            ("INPUT", INPUT),
+            ("CLIP", CLIP),
+            ("METER", METER),
+        ];
+        for (name, colour) in colours {
+            for bg in PANELS {
+                let ratio = contrast(rgb(colour), rgb(bg));
+                assert!(ratio >= 4.5, "{name} on {bg:?} is {ratio:.2}");
+            }
+        }
+    }
+
+    /// The input and crushed traces are blue and orange, which stay apart under every
+    /// simulation; the crushed one is also drawn in steps and named in the corner.
+    #[test]
+    fn the_two_traces_stay_apart_under_colour_vision_deficiency() {
+        for kind in ["protan", "deutan", "tritan"] {
+            let d = delta_e(simulate(rgb(INPUT), kind), simulate(rgb(ACCENT), kind));
+            assert!(d > 20.0, "INPUT and ACCENT under {kind}: {d:.1}");
+        }
+    }
+
+    /// The meter's green and the clip red come close for a deuteranope, which is why a clip
+    /// also reads CLIP under the bar.
+    #[test]
+    fn clip_is_not_told_by_colour_alone() {
+        let normal = delta_e(linear(rgb(METER)), linear(rgb(CLIP)));
+        let deutan = delta_e(
+            simulate(rgb(METER), "deutan"),
+            simulate(rgb(CLIP), "deutan"),
+        );
+        assert!(deutan < normal, "normal {normal:.1}, deutan {deutan:.1}");
+        assert!(include_str!("editor.rs").contains(&["\"CL", "IP\""].concat()));
     }
 }

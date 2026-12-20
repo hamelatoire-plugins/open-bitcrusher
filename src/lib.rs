@@ -3,11 +3,15 @@ use nice_plug_egui::EguiEditorState;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, RwLock};
 
+pub mod accessibility;
 pub mod crusher;
 mod editor;
 pub mod filter;
+#[cfg(test)]
+mod host_tests;
 pub mod presets;
 pub mod quantize;
+pub mod update_check;
 pub mod user_presets;
 
 use crusher::{period_for_hz, Crusher, Dither, PeakMeter, RateMode, Settings, Tap};
@@ -97,6 +101,9 @@ pub struct BitcrusherParams {
     pub jitter: FloatParam,
     #[id = "pre-filter"]
     pub pre_filter: BoolParam,
+    /// An eighth-order low pass ahead of the anti-alias filter (ADR 0021).
+    #[id = "steep-filter"]
+    pub steep_filter: BoolParam,
     #[id = "post-filter"]
     pub post_filter: BoolParam,
     #[id = "dc-blocker"]
@@ -217,6 +224,7 @@ impl Default for BitcrusherParams {
                 .with_value_to_string(formatters::v2s_f32_percentage(0))
                 .with_string_to_value(formatters::s2v_f32_percentage()),
             pre_filter: BoolParam::new("Anti-alias Filter", false),
+            steep_filter: BoolParam::new("Steep Anti-alias", false),
             post_filter: BoolParam::new("Smoothing Filter", false),
             dc_blocker: BoolParam::new("DC Blocker", true),
             mix: FloatParam::new("Mix", 1.0, FloatRange::Linear { min: 0.0, max: 1.0 })
@@ -254,6 +262,7 @@ impl BitcrusherParams {
             ("Quantizer", changed(&self.quantize)),
             ("Dither", changed(&self.dither)),
             ("Anti-alias", changed(&self.pre_filter)),
+            ("Steep", changed(&self.steep_filter)),
             ("Smooth", changed(&self.post_filter)),
             ("DC blocker", changed(&self.dc_blocker)),
         ]
@@ -281,6 +290,7 @@ impl BitcrusherParams {
             period: self.period(self.downsample.value(), self.rate.value(), sample_rate),
             jitter: self.jitter.value(),
             pre_filter: self.pre_filter.value(),
+            steep_filter: self.steep_filter.value(),
             post_filter: self.post_filter.value(),
             dc_blocker: self.dc_blocker.value(),
             mix: self.mix.value(),
@@ -357,6 +367,9 @@ impl Plugin for BitcrusherPlugin {
         )
     }
 
+    /// The plugin has no latency and reports none. CLAP 1.2 allows a latency change only inside
+    /// `activate()`, so if one is ever added, report it here and never from a parameter
+    /// (ADR 0018).
     fn activate(
         &mut self,
         _audio_io_layout: &AudioIOLayout,
