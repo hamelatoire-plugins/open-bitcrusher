@@ -5,7 +5,9 @@
 //! crossfades between the old and the new quantizer, so nothing clicks. The knobs arrive
 //! already smoothed by the plugin.
 
-use crate::filter::{DcBlocker, LowPass, LowPassCoefficients};
+use crate::filter::{
+    DcBlocker, LowPass, LowPassCoefficients, SteepLowPass, SteepLowPassCoefficients,
+};
 use crate::quantize::{quantize, step, Noise, QuantizeMode};
 use nice_plug::prelude::Enum;
 
@@ -57,6 +59,10 @@ pub struct Settings {
     /// From 0 to 1: how much each hold's length varies at random, up to ±50 %.
     pub jitter: f32,
     pub pre_filter: bool,
+    /// An eighth-order low pass ahead of the anti-alias filter, at the same cutoff (ADR 0021).
+    /// It cuts the alias about 40 dB further, and darkens the top just under the cutoff. Only
+    /// heard while `pre_filter` is on.
+    pub steep_filter: bool,
     pub post_filter: bool,
     pub dc_blocker: bool,
     /// From 0 (dry) to 1 (wet).
@@ -76,6 +82,7 @@ impl Default for Settings {
             period: 1.0,
             jitter: 0.0,
             pre_filter: false,
+            steep_filter: false,
             post_filter: false,
             dc_blocker: false,
             mix: 1.0,
@@ -145,6 +152,8 @@ fn lerp(a: f64, b: f64, t: f64) -> f64 {
 /// What one channel keeps between samples.
 #[derive(Debug, Clone)]
 struct Channel {
+    /// Always run, so switching it on doesn't start from stale state.
+    steep: SteepLowPass,
     pre: LowPass,
     post: LowPass,
     dc: DcBlocker,
@@ -158,6 +167,7 @@ struct Channel {
 impl Channel {
     fn new(seed: u32) -> Self {
         Self {
+            steep: SteepLowPass::default(),
             pre: LowPass::default(),
             post: LowPass::default(),
             dc: DcBlocker::default(),
@@ -168,6 +178,7 @@ impl Channel {
     }
 
     fn reset(&mut self) {
+        self.steep.reset();
         self.pre.reset();
         self.post.reset();
         self.dc.reset();
@@ -196,10 +207,12 @@ pub struct Crusher {
     bits_fade: f64,
     fade_step: f64,
     pre: Fade,
+    steep: Fade,
     post: Fade,
     dc: Fade,
     filter_period: f64,
     filter: LowPassCoefficients,
+    steep_filter: SteepLowPassCoefficients,
     dc_pole: f64,
 }
 
@@ -219,10 +232,15 @@ impl Crusher {
             bits_fade: 1.0,
             fade_step,
             pre: Fade::new(settings.pre_filter, fade_step),
+            steep: Fade::new(settings.steep_filter, fade_step),
             post: Fade::new(settings.post_filter, fade_step),
             dc: Fade::new(settings.dc_blocker, fade_step),
             filter_period: period,
             filter: LowPassCoefficients::new(CUTOFF_RATIO * sample_rate / period, sample_rate),
+            steep_filter: SteepLowPassCoefficients::new(
+                CUTOFF_RATIO * sample_rate / period,
+                sample_rate,
+            ),
             dc_pole: DcBlocker::pole(sample_rate),
         }
     }
@@ -240,6 +258,7 @@ impl Crusher {
         let bits = settings.target_bits();
         (self.from_bits, self.to_bits, self.bits_fade) = (bits, bits, 1.0);
         self.pre.settle(settings.pre_filter);
+        self.steep.settle(settings.steep_filter);
         self.post.settle(settings.post_filter);
         self.dc.settle(settings.dc_blocker);
     }
@@ -300,12 +319,12 @@ impl Crusher {
         let period = settings.period.max(1.0);
         if period != self.filter_period {
             self.filter_period = period;
-            self.filter = LowPassCoefficients::new(
-                CUTOFF_RATIO * self.sample_rate / period,
-                self.sample_rate,
-            );
+            let cutoff = CUTOFF_RATIO * self.sample_rate / period;
+            self.filter = LowPassCoefficients::new(cutoff, self.sample_rate);
+            self.steep_filter = SteepLowPassCoefficients::new(cutoff, self.sample_rate);
         }
         let pre = self.pre.next(settings.pre_filter);
+        let steep = self.steep.next(settings.steep_filter);
         let post = self.post.next(settings.post_filter);
         let dc = self.dc.next(settings.dc_blocker);
         let (from, to, fade) = (self.from_bits, self.to_bits, self.bits_fade);
@@ -319,7 +338,10 @@ impl Crusher {
         for (sample, channel) in frame.iter_mut().zip(self.channels.iter_mut()) {
             let dry = *sample;
             let driven = dry as f64 * drive;
-            let filtered = channel.pre.process(&self.filter, driven);
+            let steeper = channel.steep.process(&self.steep_filter, driven);
+            let filtered = channel
+                .pre
+                .process(&self.filter, lerp(driven, steeper, steep));
             if take {
                 channel.held = lerp(driven, filtered, pre);
                 channel.dither = if settings.dither {
@@ -529,6 +551,7 @@ mod tests {
             dither: true,
             drive: 4.0,
             pre_filter: true,
+            steep_filter: true,
             post_filter: true,
             dc_blocker: true,
             mix: 0.0,
@@ -644,6 +667,7 @@ mod tests {
         let on = Settings {
             post_filter: true,
             pre_filter: true,
+            steep_filter: true,
             dc_blocker: true,
             ..off
         };
@@ -679,6 +703,92 @@ mod tests {
         let clean = rms(&run(&mut c, &filtered, (0..48_000).map(tone))[24_000..]);
         assert!(aliased > 0.2, "aliased {aliased}");
         assert!(clean < aliased * 0.01, "clean {clean}");
+    }
+
+    #[test]
+    fn the_steep_filter_cuts_the_alias_further() {
+        // A 4.7 kHz tone held at 6 kHz folds to 1.3 kHz (ADR 0021). The anti-alias filter alone
+        // leaves it about 20 dB down; the steep filter ahead of it takes about 40 dB more.
+        let host = 48_000.0_f32;
+        let period = period_for_hz(6_000.0, host as f64);
+        let tone = |i: usize| (2.0 * std::f32::consts::PI * 4_700.0 * i as f32 / host).sin() * 0.5;
+        let rms = |s: &[f32]| (s.iter().map(|x| x * x).sum::<f32>() / s.len() as f32).sqrt();
+        let anti_alias = Settings {
+            bits: 24.0,
+            period,
+            pre_filter: true,
+            ..Settings::default()
+        };
+        let mut c = crusher(host, &anti_alias);
+        let plain = rms(&run(&mut c, &anti_alias, (0..48_000).map(tone))[24_000..]);
+        let steep = Settings {
+            steep_filter: true,
+            ..anti_alias
+        };
+        let mut c = crusher(host, &steep);
+        let steeper = rms(&run(&mut c, &steep, (0..48_000).map(tone))[24_000..]);
+        let db = |x: f32| 20.0 * (x / (0.5 / 2.0_f32.sqrt())).log10();
+        assert!(db(plain) > -30.0, "anti-alias alone: {:.1} dB", db(plain));
+        assert!(
+            db(steeper) < db(plain) - 30.0,
+            "steep {:.1} dB, plain {:.1} dB",
+            db(steeper),
+            db(plain)
+        );
+        // Without the anti-alias the steep switch changes nothing: it only adds to that filter.
+        let raw = Settings {
+            bits: 24.0,
+            period,
+            ..Settings::default()
+        };
+        let mut a = crusher(host, &raw);
+        let mut b = crusher(
+            host,
+            &Settings {
+                steep_filter: true,
+                ..raw
+            },
+        );
+        let with = run(
+            &mut b,
+            &Settings {
+                steep_filter: true,
+                ..raw
+            },
+            (0..4_800).map(tone),
+        );
+        assert_eq!(run(&mut a, &raw, (0..4_800).map(tone)), with);
+    }
+
+    #[test]
+    fn process_does_not_allocate() {
+        let settings = Settings {
+            bits: 5.5,
+            fractional: true,
+            period: 7.3,
+            jitter: 0.4,
+            dither: true,
+            pre_filter: true,
+            steep_filter: true,
+            post_filter: true,
+            dc_blocker: true,
+            mix: 0.7,
+            ..Settings::default()
+        };
+        let mut c = crusher(48_000.0, &settings);
+        nice_assert_no_alloc::assert_no_alloc(|| {
+            for i in 0..4_800 {
+                let x = (i as f32 * 0.01).sin();
+                let mut frame = [x, -x];
+                c.process(
+                    &Settings {
+                        period: 7.3 + (i % 5) as f64,
+                        ..settings
+                    },
+                    &mut frame,
+                );
+            }
+        });
     }
 
     #[test]

@@ -77,6 +77,16 @@ other hosts that only load Audio Units. It's the CLAP wrapped with
 on its own. To build it on a Mac, run `./au/build.sh` after
 `cargo xtask bundle-universal open_bitcrusher --release`. CI checks it with Apple's `auval`.
 
+It also has `OpenBitcrusher AUv3.app`, which carries the same plugin as an Audio Unit v3
+extension for hosts that load only AUv3. Copy it to `/Applications` and open it once so macOS
+lists the extension. Build it with `./au/build-auv3.sh` (needs Xcode) after the same bundle step
+([ADR 0019](docs/adr/0019-auv3-through-clap-wrapper.md)).
+
+The editor's **Updates** menu can tell you when a newer release is out. It's off until you tick
+**Check for updates**; then it asks GitHub at most once a day, sending only your IP address and
+the plugin's version, and never downloads anything
+([ADR 0017](docs/adr/0017-opt-in-update-notice.md)).
+
 The macOS builds aren't signed, so macOS blocks them at first. After copying them to
 `~/Library/Audio/Plug-Ins/VST3`, `~/Library/Audio/Plug-Ins/CLAP` and
 `~/Library/Audio/Plug-Ins/Components`, clear the quarantine flag with
